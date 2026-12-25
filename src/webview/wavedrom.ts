@@ -2,11 +2,16 @@ import { NetlistId, SignalId, RowId, EnumData, EnumEntry, type ValueChange, Wind
 import { viewerState, dataManager, rowHandler, vscodeWrapper } from "./vaporview";
 import { NetlistVariable } from "./signal_item";
 import { createInstancePath } from '../common/functions';
-import { buildWaveDromExport, type WaveDromEntry } from './wavedrom_export';
 
 // Maximum number of transitions to display
 // Maybe I should make dataManager a user setting in the future...
 const MAX_TRANSITIONS = 32;
+
+interface WaveDromEntry {
+  name: string;
+  wave: string;
+  data?: string[];
+}
 
 export function copyWaveDrom() {
 
@@ -131,13 +136,18 @@ export function copyWaveDrom() {
   //console.log(waveDromData);
 
   // write the waveDrom JSON to the clipboard
-  const signals: WaveDromEntry[] = [];
+  let result = '{"signal": [\n';
+  let first = true;
   viewerState.displayedSignalsFlat.forEach((rowId) => {
     const netlistId = rowHandler.rowItems[rowId].netlistId;
     if (netlistId === undefined || waveDromData[netlistId] === undefined) {return;}
-    signals.push(waveDromData[netlistId].json);
+    // WaveDrom reads this with JSON.parse, and RFC 8259 section 5 only allows a
+    // comma between elements, so the last signal must not be followed by one.
+    if (!first) {result += ',\n';}
+    first = false;
+    result += '  ' + JSON.stringify(waveDromData[netlistId].json);
   });
-  const result = buildWaveDromExport(signals);
+  result += '\n]}';
 
   if (transitionCount >= MAX_TRANSITIONS) {
     vscodeWrapper.showMessage(
